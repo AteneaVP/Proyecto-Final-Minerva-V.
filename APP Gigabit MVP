@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APP Gigabit MVP</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0a4d5c; --accent: #f39233; --cyan: #26b1c4;
+            --bg: #f4f7f8; --white: #ffffff; --shadow: 0 10px 25px rgba(0,0,0,0.08);
+            --danger: #d63031; --success: #2ecc71;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: #cbdce0; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; }
+
+        .phone-frame {
+            width: 375px; height: 780px; background: var(--bg);
+            border-radius: 45px; border: 12px solid #1a1a1a; position: relative;
+            overflow: hidden; display: flex; flex-direction: column;
+            box-shadow: 0 50px 100px rgba(0,0,0,0.4);
+        }
+
+        /* VISTAS */
+        .view { display: none; flex-direction: column; height: 100%; padding: 25px; overflow-y: auto; padding-bottom: 120px; }
+        .view.active { display: flex; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .card { background: white; border-radius: 20px; padding: 15px; box-shadow: var(--shadow); margin-bottom: 12px; cursor: pointer; position: relative; }
+        .expand-content { max-height: 0; opacity: 0; transition: 0.4s ease; overflow: hidden; }
+        .card.expanded .expand-content { max-height: 200px; opacity: 1; padding-top: 15px; margin-top: 10px; border-top: 1px solid #eee; }
+
+        .btn-main { background: var(--accent); color: white; border: none; padding: 16px; border-radius: 15px; font-weight: 800; cursor: pointer; width: 100%; }
+
+        /* --- NOTIFICACIONES --- */
+        .toast { 
+            background: var(--primary); color: white; padding: 12px 20px; border-radius: 15px; 
+            font-size: 12px; font-weight: 600; margin-bottom: 8px; text-align: center; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2); pointer-events: none;
+            animation: slideDown 0.4s ease forwards, fadeOut 0.4s ease 2s forwards; 
+        }
+        @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes fadeOut { to { opacity: 0; transform: translateY(-10px); } }
+
+        /* --- ESTILO INICIO --- */
+        .welcome-section { display: flex; align-items: center; gap: 15px; margin-bottom: 25px; }
+        .avatar-circle { width: 50px; height: 50px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; }
+        .status-pill { background: #e8f5e9; color: #2e7d32; padding: 8px 15px; border-radius: 20px; font-size: 11px; font-weight: 700; margin-bottom: 20px; display: inline-block; }
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .action-card { background: white; padding: 20px; border-radius: 25px; text-align: center; box-shadow: var(--shadow); transition: 0.3s; }
+        .action-card:active { transform: scale(0.95); }
+        .action-card i { font-size: 24px; display: block; margin-bottom: 10px; }
+
+        /* CALENDARIO  */
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 15px; }
+        .cal-day { padding: 8px; background: #eee; border-radius: 8px; text-align: center; font-size: 11px; }
+        .cal-day.active { background: #e0e7e9; color: var(--primary); cursor: pointer; }
+        .cal-day.selected { background: var(--accent) !important; color: white; }
+
+        /* OVERLAYS & NAV */
+        .overlay { position: absolute; top: 0; right: -100%; width: 100%; height: 100%; background: white; z-index: 4000; transition: 0.4s; padding: 25px; display: flex; flex-direction: column; }
+        .overlay.open { right: 0 !important; }
+        .bottom-nav { position: absolute; bottom: 0; width: 100%; height: 85px; background: white; display: none; justify-content: space-around; align-items: center; border-top: 1px solid #eee; z-index: 500; }
+        .nav-item { text-align: center; color: #b2bec3; cursor: pointer; font-size: 20px; }
+        .nav-item.active { color: var(--cyan); }
+        .cart-input { width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 10px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+    <div class="phone-frame">
+        <div id="system-notif" style="position: absolute; top: 20px; left: 50%; transform: translateX(-50%); width: 80%; z-index: 10000; pointer-events: none;"></div>
+
+        <div id="app-header" style="display:none; position:absolute; top:25px; right:25px; z-index:401;">
+            <div onclick="toggleCart(true)" style="position:relative; cursor:pointer; font-size:24px;">🛒<span id="cart-badge" style="position:absolute; top:-5px; right:-8px; background:var(--accent); color:white; font-size:10px; padding:2px 6px; border-radius:10px; display:none;">0</span></div>
+        </div>
+
+        <div id="v-login" class="view active" style="background:var(--primary); color:white; justify-content:center; align-items:center; position:absolute; inset:0; z-index:6000;">
+            <h1 style="margin-bottom:20px;">GigaBit</h1>
+            <input type="text" id="login-user" style="padding:15px; border-radius:12px; width:80%; border:none; text-align:center;" placeholder="Introduce tu nombre">
+            <button class="btn-main" style="width:80%; margin-top:20px;" onclick="initApp()">Comenzar</button>
+        </div>
+
+        <div id="v-home" class="view">
+            <div class="welcome-section">
+                <div class="avatar-circle">👤</div>
+                <div>
+                    <p style="font-size:12px; color:#666;">Bienvenido/a,</p>
+                    <h2 class="u-name" style="color:var(--primary); line-height:1;">Usuario</h2>
+                </div>
+            </div>
+
+            <div class="status-pill">🟢 Taller en línea - Citas hoy</div>
+
+            <div class="card" style="background: linear-gradient(45deg, var(--primary), #1a6d7d); color:white; border:none; padding:25px;">
+                <h3 style="margin-bottom:5px;">Tu Configuración</h3>
+                <p style="font-size:12px; opacity:0.8;">Revisa el estado de tu equipo en reparación o explora componentes.</p>
+            </div>
+
+            <h4 style="margin: 20px 0 15px;">Accesos Rápidos</h4>
+            <div class="action-grid">
+                <div class="action-card" onclick="showView('appointments')">
+                    <span style="font-size:25px; display:block;">📅</span>
+                    <b style="font-size:12px;">Citas</b>
+                </div>
+                <div class="action-card" onclick="showView('shop')">
+                    <span style="font-size:25px; display:block;">🛒</span>
+                    <b style="font-size:12px;">Tienda</b>
+                </div>
+                <div class="action-card" onclick="showView('support')">
+                    <span style="font-size:25px; display:block;">🎧</span>
+                    <b style="font-size:12px;">Soporte</b>
+                </div>
+                <div class="action-card" onclick="showView('user')">
+                    <span style="font-size:25px; display:block;">👤</span>
+                    <b style="font-size:12px;">Perfil</b>
+                </div>
+            </div>
+        </div>
+
+        <div id="v-shop" class="view">
+            <h2>Catálogo</h2>
+            <select id="cat-select" onchange="renderShop()" style="width:100%; padding:10px; border-radius:10px; margin:15px 0; border:1px solid #ddd;">
+                <option value="Todos">Todos los productos</option>
+                <option value="Componentes">Componentes</option>
+                <option value="Periféricos">Periféricos</option>
+                <option value="Equipos">Equipos</option>
+            </select>
+            <div id="shop-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:12px;"></div>
+        </div>
+
+        <div id="v-appointments" class="view">
+            <h2>Nueva Cita</h2>
+            <p id="month-name" style="font-weight:800; color:var(--primary); margin-top:15px;"></p>
+            <div class="cal-grid" id="cal-body"></div>
+            <div id="time-selector" style="display:none; margin-top:20px;">
+                <p style="font-size:11px; margin-bottom:10px;">HORAS DISPONIBLES:</p>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="time-slot" onclick="selT('06:00 PM', this)" style="padding:10px; border:1px solid #ddd; border-radius:10px; text-align:center; font-size:12px;">06:00 PM</div>
+                    <div class="time-slot" onclick="selT('09:30 PM', this)" style="padding:10px; border:1px solid #ddd; border-radius:10px; text-align:center; font-size:12px;">09:30 PM</div>
+                </div>
+                <button class="btn-main" style="margin-top:20px;" onclick="confirmAppt()">Agendar Servicio</button>
+            </div>
+        </div>
+
+        <div id="v-support" class="view">
+            <h2>Soporte técnico</h2>
+            <div id="chat-box" style="flex:1; background:#eee; border-radius:15px; padding:15px; margin-top:15px; overflow-y:auto; display:flex; flex-direction:column; gap:10px;"></div>
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <input type="text" id="chat-in" style="flex:1; padding:12px; border-radius:12px; border:1px solid #ddd;" placeholder="Escribe un mensaje">
+                <button onclick="sendMsg()" style="background:var(--primary); color:white; border:none; width:45px; border-radius:12px;">➤</button>
+            </div>
+        </div>
+
+        <div id="v-user" class="view">
+            <h2 class="u-name">Usuario</h2>
+            
+            <div style="background: white; padding: 20px; border-radius: 20px; text-align: center; margin: 15px 0; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+                <img id="user-qr" src="" style="width: 130px; height: 130px; border-radius: 10px;" alt="QR de Usuario">
+                <p style="font-size: 11px; color: #888; margin-top: 10px; font-weight: 600;">TU CÓDIGO DE CLIENTE</p>
+            </div>
+
+            <button onclick="logout()" style="background: #fff1f1; color: #d63031; border: none; padding: 15px; border-radius: 15px; font-weight: 800; width: 100%; cursor: pointer; margin-bottom: 20px;">
+                Cerrar Sesión
+            </button>
+
+            <div id="order-history" style="margin-top:20px;"><h4>Mis Compras</h4></div>
+            <div id="history-list" style="margin-top:20px;"><h4>Mis Citas</h4></div>
+        </div>
+
+        <div id="cart-ui" class="overlay">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2>Tu Carrito</h2>
+                <button onclick="toggleCart(false)" style="border:none; background:none; font-size:25px;">✕</button>
+            </div>
+            <div id="cart-items" style="flex:1; margin-top:20px; overflow-y:auto;"></div>
+            <div id="card-form" style="display:none; background:#f8f9fa; padding:15px; border-radius:15px; margin-bottom:15px; border:1px solid #eee;">
+                <input type="text" placeholder="Número de tarjeta" class="cart-input">
+                <div style="display:flex; gap:10px;"><input type="text" placeholder="MM/AA" class="cart-input"><input type="text" placeholder="CVV" class="cart-input"></div>
+            </div>
+            <div style="border-top:1px solid #eee; padding-top:20px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:15px;"><b>Total:</b> <b id="cart-total" style="font-size:20px; color:var(--primary);">$0</b></div>
+                <button id="btn-checkout" class="btn-main" onclick="showPayment()">Ir al pago</button>
+                <button id="btn-confirm" class="btn-main" style="display:none; background:var(--primary);" onclick="finishPayment()">Confirmar Compra</button>
+            </div>
+        </div>
+
+        <div id="p-detail" class="overlay" style="z-index:5500;">
+            <button onclick="document.getElementById('p-detail').classList.remove('open')" style="float:right; border:none; background:none; font-size:25px;">✕</button>
+            <div id="detail-content" style="margin-top:40px;"></div>
+        </div>
+
+        <nav class="bottom-nav" id="main-nav">
+            <div class="nav-item active" onclick="showView('home')">🏠</div>
+            <div class="nav-item" onclick="showView('shop')">🛍️</div>
+            <div class="nav-item" onclick="showView('appointments')">📅</div>
+            <div class="nav-item" onclick="showView('support')">🎧</div>
+            <div class="nav-item" onclick="showView('user')">👤</div>
+        </nav>
+    </div>
+
+    <script>
+        let userName = "Usuario", cart = [], orders = [], appointments = [], sDay = null, sTime = null;
+        const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+        const products = [
+            {id:1, name:'RTX 4050', price:520, img:'🔌', cat:'Componentes', specs:'16GB VRAM, DLSS 3.5.'},
+            {id:2, name:'Intel i9-14900K', price:386, img:'🧠', cat:'Componentes', specs:'24 Núcleos, 6.0 GHz.'},
+            {id:3, name:'Razer Pro', price:60, img:'🖱️', cat:'Periféricos', specs:'Ergonómico, 30K DPI.'},
+            {id:4, name:'Monitor 4K MSI', price:299, img:'🖥️', cat:'Periféricos', specs:'144Hz, IPS 1ms.'},
+            {id:5, name:'Portátil MSI Katana', price:1160, img:'💻', cat:'Equipos', specs:'RTX 4060, i7 13th.'},
+            {id:6, name:'SSD Samsung 2TB', price:180, img:'💾', cat:'Componentes', specs:'Gen4 NVMe, 7450MB/s.'},
+            {id:7, name:'Teclado Corsair', price:90, img:'⌨️', cat:'Periféricos', specs:'Mecánico RGB.'},
+        ];
+
+        // Función de Notificaciones
+        function notify(msg) {
+            const container = document.getElementById('system-notif');
+            const t = document.createElement('div');
+            t.className = 'toast';
+            t.innerText = msg;
+            container.appendChild(t);
+            setTimeout(() => t.remove(), 2500);
+        }
+
+        function initApp() {
+            userName = document.getElementById('login-user').value || "Cliente";
+            document.querySelectorAll('.u-name').forEach(e => e.innerText = userName);
+            
+            // Generar QR
+            document.getElementById('user-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=GigaBit-${userName}`;
+            
+            document.getElementById('v-login').style.display = 'none';
+            document.getElementById('main-nav').style.display = 'flex';
+            document.getElementById('app-header').style.display = 'block';
+            
+            notify(`¡Bienvenido, ${userName}! 👋`);
+            showView('home');
+        }
+
+        function logout() {
+            notify("Cerrando sesión...");
+            setTimeout(() => location.reload(), 1000);
+        }
+
+        function showView(id) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById(`v-${id}`).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach((n, i) => {
+                n.classList.toggle('active', ['home', 'shop', 'appointments', 'support', 'user'][i] === id);
+            });
+            if(id === 'shop') renderShop();
+            if(id === 'appointments') buildCalendar();
+            if(id === 'user') { renderHistory(); renderOrders(); }
+        }
+
+        function renderShop() {
+            const cat = document.getElementById('cat-select').value;
+            const filtered = products.filter(p => cat === 'Todos' || p.cat === cat);
+            document.getElementById('shop-grid').innerHTML = filtered.map(p => `
+                <div class="card" onclick="openDetail(${p.id})">
+                    <div style="font-size:30px; text-align:center;">${p.img}</div>
+                    <b style="font-size:11px;">${p.name}</b><br><span>€${p.price}</span>
+                    <button onclick="event.stopPropagation(); addToCart(${p.id})" style="position:absolute; bottom:10px; right:10px; background:var(--primary); color:white; border:none; width:25px; height:25px; border-radius:50%;">+</button>
+                </div>`).join('');
+        }
+
+        function openDetail(id) {
+            const p = products.find(x => x.id === id);
+            document.getElementById('detail-content').innerHTML = `
+                <div style="text-align:center;">
+                    <div style="font-size:60px;">${p.img}</div>
+                    <h2>${p.name}</h2><b style="font-size:24px; color:var(--accent);">€${p.price}</b>
+                    <p style="font-size:12px; margin-top:15px; color:#666;">${p.specs}</p>
+                    <button class="btn-main" style="margin-top:20px;" onclick="addToCart(${p.id}); document.getElementById('p-detail').classList.remove('open')">Añadir</button>
+                </div>`;
+            document.getElementById('p-detail').classList.add('open');
+        }
+
+        function buildCalendar() {
+            const now = new Date();
+            const month = now.getMonth();
+            const year = now.getFullYear();
+            document.getElementById('month-name').innerText = `${monthNames[month]} ${year}`;
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const b = document.getElementById('cal-body'); b.innerHTML = "";
+            for(let i=0; i < (firstDay === 0 ? 6 : firstDay - 1); i++) b.innerHTML += `<div class="cal-day"></div>`;
+            for(let d=1; d<=daysInMonth; d++) {
+                const isPast = d < now.getDate();
+                b.innerHTML += `<div class="cal-day ${isPast?'':'active'} ${d===sDay?'selected':''}" onclick="${isPast?'':'selD('+d+')'}">${d}</div>`;
+            }
+        }
+        function selD(d) { sDay = d; buildCalendar(); document.getElementById('time-selector').style.display = 'block'; }
+        function selT(t, el) { sTime = t; document.querySelectorAll('.time-slot').forEach(s => s.style.background = 'none'); el.style.background = '#eee'; }
+        
+        function confirmAppt() {
+            if(!sTime) return;
+            appointments.unshift({ id: Date.now(), d: sDay, t: sTime, m: monthNames[new Date().getMonth()] });
+            notify("¡Cita agendada correctamente!");
+            showView('user');
+        }
+
+        function addToCart(id) {
+            cart.push({...products.find(x => x.id === id), cartId: Date.now()});
+            notify("Añadido al carrito");
+            updateCart();
+        }
+
+        function removeFromCart(cid) { 
+            cart = cart.filter(p => p.cartId !== cid); 
+            notify("Producto eliminado");
+            updateCart(); 
+        }
+
+        function updateCart() {
+            let total = 0;
+            document.getElementById('cart-items').innerHTML = cart.map(p => {
+                total += p.price;
+                return `<div style="display:flex; justify-content:space-between; margin-bottom:12px; font-size:13px;">
+                    <span>${p.img} ${p.name}</span>
+                    <div><b>€${p.price}</b> <button onclick="removeFromCart(${p.cartId})" style="margin-left:10px; color:var(--danger); border:none; background:none;">✕</button></div>
+                </div>`;
+            }).join('') || "Carrito vacío";
+            document.getElementById('cart-total').innerText = `€${total}`;
+            document.getElementById('cart-badge').innerText = cart.length;
+            document.getElementById('cart-badge').style.display = cart.length > 0 ? 'block' : 'none';
+        }
+
+        function showPayment() {
+            if(cart.length === 0) return;
+            document.getElementById('card-form').style.display = 'block';
+            document.getElementById('btn-checkout').style.display = 'none';
+            document.getElementById('btn-confirm').style.display = 'block';
+        }
+
+        function finishPayment() {
+            orders.unshift({ id: Math.floor(Math.random()*9000), total: document.getElementById('cart-total').innerText, items: [...cart] });
+            cart = []; updateCart(); toggleCart(false);
+            document.getElementById('card-form').style.display = 'none';
+            document.getElementById('btn-checkout').style.display = 'block';
+            document.getElementById('btn-confirm').style.display = 'none';
+            notify("¡Compra realizada con éxito!");
+            showView('user');
+        }
+
+        function toggleCart(s) { document.getElementById('cart-ui').classList.toggle('open', s); }
+
+        function sendMsg() {
+            const i = document.getElementById('chat-in'), b = document.getElementById('chat-box');
+            if(!i.value) return;
+            b.innerHTML += `<div style="align-self:flex-end; background:white; padding:10px; border-radius:10px; font-size:12px;">${i.value}</div>`;
+            i.value = "";
+            setTimeout(() => { b.innerHTML += `<div style="align-self:flex-start; background:var(--primary); color:white; padding:10px; border-radius:10px; font-size:12px;">En breve le pondremos en contacto con un técnico, sea paciente</div>`; }, 1000);
+        }
+
+        function renderOrders() {
+            document.getElementById('order-history').innerHTML = `<h4>Mis Compras</h4>` + (orders.map(o => `
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <b>Pedido #${o.id}</b> <span>${o.total}</span>
+                    <div class="expand-content">${o.items.map(i=>i.img).join(' ')} <br><small>Estado: En ruta</small></div>
+                </div>`).join('') || "Sin pedidos.");
+        }
+
+        function renderHistory() {
+            document.getElementById('history-list').innerHTML = `<h4>Mis Citas</h4>` + (appointments.map(a => `
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <b>🔧 Taller</b> <span>${a.d} ${a.m} - ${a.t}</span>
+                    <div class="expand-content"><button onclick="cancelA(${a.id})" style="color:red; border:none; background:none;">Cancelar</button></div>
+                </div>`).join('') || "Sin citas.");
+        }
+        function cancelA(id) { 
+            appointments = appointments.filter(x=>x.id!==id); 
+            notify("Cita cancelada");
+            renderHistory(); 
+        }
+    </script>
+</body>
+</html>
